@@ -9,6 +9,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -52,5 +53,10 @@ public class UserPortAdapter implements UserPort {
     public List<User> findAll(int page, int size) {
         return userRepository.findAll(PageRequest.of(page, size, Sort.by("createdAt").descending()))
                 .map(userMapper::toDomain).getContent();
+    }
+
+    @Override
+    public List<User> findAllByIds(Collection<UUID> ids) {
+        return userRepository.findAllById(ids).stream().map(userMapper::toDomain).toList();
     }
 }
