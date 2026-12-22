@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
@@ -48,9 +49,11 @@ public class UserServiceImpl implements UserService {
         u.setPassword(encoder.encode(r.password()));
         u.setPhoneNumber(phone);
         u.setCountryCode(r.countryCode());
-        u.setRole(UserRole.USER);              // always USER
+        u.setRole(UserRole.USER);
         u.setProvider(AuthProvider.LOCAL);
         u.setApproved(!approvalRequired);
+        User saved = userPort.save(u);
+        notificationService.welcome(saved.getEmail(), saved.getFirstName());
         return AuthDto.UserResponse.from(userPort.save(u));
     }
 
@@ -85,19 +88,85 @@ public class UserServiceImpl implements UserService {
 
     // ---- admin operations ----
 
+    public AuthDto.UserResponse updatePhoto(UUID id, MultipartFile file) {
+        User u = find(id);
+        String base = u.getRole() == UserRole.ADMIN ? "admins/" : "users/";
+        CloudinaryService.Uploaded up = cloudinaryService.upload(file, "wellness-center/" + base + id + "/profile_picture");
+
+        String oldPublicId = u.getProfilePhotoPublicId();
+        u.setProfilePhotoUrl(up.url());
+        u.setProfilePhotoPublicId(up.publicId());
+        try {
+            u = userPort.save(u);
+        } catch (RuntimeException e) {
+            cloudinaryService.deleteQuietly(up.publicId()); // avoid an orphaned asset
+            throw e;
+        }
+        cloudinaryService.deleteQuietly(oldPublicId);
+        return AuthDto.UserResponse.from(u);
+    }
+
+    public AuthDto.UserResponse deletePhoto(UUID id) {
+        User u = find(id);
+        String oldPublicId = u.getProfilePhotoPublicId();
+        u.setProfilePhotoUrl(null);
+        u.setProfilePhotoPublicId(null);
+        u = userPort.save(u);
+        cloudinaryService.deleteQuietly(oldPublicId);
+        return AuthDto.UserResponse.from(u);
+    }
+
     public List<AuthDto.UserResponse> listUsers(int page, int size) {
         return userPort.findAll(page, size).stream().map(AuthDto.UserResponse::from).toList();
     }
 
     @Transactional
-    public AuthDto.UserResponse updatePermissions(UUID id, AuthDto.PermissionsRequest r) {
+    public AuthDto.UserResponse updatePermissions(
+            UUID id,
+            AuthDto.PermissionsRequest r
+    ) {
         User u = find(id);
-        if (r.isActive() != null) u.setActive(r.isActive());
-        if (r.isApproved() != null) u.setApproved(r.isApproved());
-        if (r.isBookingEnabled() != null) u.setBookingEnabled(r.isBookingEnabled());
-        if (r.isReviewEnabled() != null) u.setReviewEnabled(r.isReviewEnabled());
-        if (r.isNotificationEnabled() != null) u.setNotificationEnabled(r.isNotificationEnabled());
-        return AuthDto.UserResponse.from(userPort.save(u));
+
+        System.out.println("========== PERMISSION UPDATE ==========");
+        System.out.println("Before update:");
+        System.out.println("Active: " + u.getActive());
+        System.out.println("Approved: " + u.getApproved());
+        System.out.println("Booking: " + u.getBookingEnabled());
+
+        if (r.isActive() != null) {
+            u.setActive(r.isActive());
+        }
+
+        if (r.isApproved() != null) {
+            u.setApproved(r.isApproved());
+        }
+
+        if (r.isBookingEnabled() != null) {
+            u.setBookingEnabled(r.isBookingEnabled());
+        }
+
+        if (r.isReviewEnabled() != null) {
+            u.setReviewEnabled(r.isReviewEnabled());
+        }
+
+        if (r.isNotificationEnabled() != null) {
+            u.setNotificationEnabled(r.isNotificationEnabled());
+        }
+
+        System.out.println("After setters:");
+        System.out.println("Active: " + u.getActive());
+        System.out.println("Approved: " + u.getApproved());
+        System.out.println("Booking: " + u.getBookingEnabled());
+
+        User saved = userPort.save(u);
+
+        System.out.println("After save:");
+        System.out.println("Active: " + saved.getActive());
+        System.out.println("Approved: " + saved.getApproved());
+        System.out.println("Booking: " + saved.getBookingEnabled());
+        System.out.println("=======================================");
+
+        return AuthDto.UserResponse.from(saved);
     }
 
     private User find(UUID id) {

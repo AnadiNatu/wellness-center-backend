@@ -1,6 +1,6 @@
 package com.demo.wellness_center.adapter.web.service.impl;
 
-import com.demo.wellness_center.adapter.security.JwtService;
+import com.demo.wellness_center.adapter.security.JwtUtil;
 import com.demo.wellness_center.adapter.web.dto.AuthDto;
 import com.demo.wellness_center.adapter.web.service.AuthService;
 import com.demo.wellness_center.adapter.web.service.UserService;
@@ -16,14 +16,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -37,7 +35,7 @@ public class AuthServiceImpl implements AuthService {
     private final UserPort userPort;
     private final UserService userService;
     private final PasswordEncoder encoder;
-    private final JwtService jwt;
+    private final JwtUtil jwt;
     private final StringRedisTemplate redis;
     private final NotificationService notifier;
 
@@ -152,7 +150,7 @@ public class AuthServiceImpl implements AuthService {
     // ================= tokens =================
     @Override
     public AuthDto.AuthResponse refresh(String refreshToken) {
-        Claims c = jwt.parse(refreshToken, JwtService.REFRESH);
+        Claims c = jwt.parse(refreshToken, JwtUtil.REFRESH);
         User u = userPort.findById(UUID.fromString(c.getSubject()))
                 .orElseThrow(() -> new GlobalExceptionHandler.UnauthorizedException("Invalid token"));
         assertCanLogin(u);
@@ -216,7 +214,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private AuthDto.AuthResponse tokens(User u) {
-        return new AuthDto.AuthResponse(jwt.create(u, JwtService.ACCESS), jwt.create(u, JwtService.REFRESH), "Bearer",
+        return new AuthDto.AuthResponse(jwt.create(u, JwtUtil.ACCESS), jwt.create(u, JwtUtil.REFRESH), "Bearer",
                 jwt.accessSeconds(), jwt.refreshSeconds(), AuthDto.UserResponse.from(u));
     }
 
