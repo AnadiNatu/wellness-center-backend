@@ -1,11 +1,9 @@
 package com.demo.wellness_center.adapter.web.controller;
 
-import com.demo.wellness_center.adapter.web.dto.AppointmentDto;
-import com.demo.wellness_center.adapter.web.dto.AuthDto;
-import com.demo.wellness_center.adapter.web.dto.ReviewDto;
-import com.demo.wellness_center.adapter.web.dto.WellnessDto;
+import com.demo.wellness_center.adapter.web.dto.*;
 import com.demo.wellness_center.adapter.web.service.*;
 import com.demo.wellness_center.domain.enums.AppointmentStatus;
+import com.demo.wellness_center.domain.enums.MediaSection;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -178,6 +176,67 @@ public class AdminController {
     @PatchMapping("/reviews/{id}/reply")
     public ReviewDto.ReviewResponse replyReview(@PathVariable UUID id, @Valid @RequestBody ReviewDto.ReplyRequest r) {
         return reviewService.reply(id, r.reply());
+    }
+
+    // ---------- application media ----------
+
+    @GetMapping("/media")
+    public List<ApplicationMediaDto.MediaResponse> listMedia(@RequestParam(required = false) MediaSection section,
+                                                             @RequestParam(required = false) Boolean active,
+                                                             @RequestParam(defaultValue = "0") int page,
+                                                             @RequestParam(defaultValue = "20") int size) {
+        return mediaService.listAdmin(section, active, page, size);
+    }
+
+    @GetMapping("/media/{id}")
+    public ApplicationMediaDto.MediaResponse getMedia(@PathVariable UUID id) {
+        return mediaService.getAdmin(id);
+    }
+
+    @PostMapping("/media/upload")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApplicationMediaDto.MediaResponse uploadMedia(Authentication a,
+                                                         @RequestParam("file") MultipartFile file,
+                                                         @RequestParam String title,
+                                                         @RequestParam MediaSection section,
+                                                         @RequestParam(required = false) String description,
+                                                         @RequestParam(required = false) String altText,
+                                                         @RequestParam(required = false) Integer displayOrder,
+                                                         @RequestParam(required = false) Boolean isFeatured) {
+        ApplicationMediaDto.MediaUpdateRequest info = new ApplicationMediaDto.MediaUpdateRequest(title, description, altText, section, displayOrder, true, isFeatured);
+        return mediaService.upload(file, info, adminId(a));
+    }
+
+    @PutMapping("/media/reorder")
+    public AuthDto.MessageResponse reorderMedia(@Valid @RequestBody ApplicationMediaDto.ReorderRequest r) {
+        mediaService.reorder(r);
+        return new AuthDto.MessageResponse("Order updated");
+    }
+
+    @PutMapping("/media/{id}")
+    public ApplicationMediaDto.MediaResponse updateMedia(@PathVariable UUID id, @Valid @RequestBody ApplicationMediaDto.MediaUpdateRequest r) {
+        return mediaService.updateInfo(id, r);
+    }
+
+    @PostMapping("/media/{id}/replace")
+    public ApplicationMediaDto.MediaResponse replaceMedia(@PathVariable UUID id, @RequestParam("file") MultipartFile file) {
+        return mediaService.replace(id, file);
+    }
+
+    @PatchMapping("/media/{id}/activate")
+    public ApplicationMediaDto.MediaResponse activateMedia(@PathVariable UUID id) {
+        return mediaService.setActive(id, true);
+    }
+
+    @PatchMapping("/media/{id}/deactivate")
+    public ApplicationMediaDto.MediaResponse deactivateMedia(@PathVariable UUID id) {
+        return mediaService.setActive(id, false);
+    }
+
+    @DeleteMapping("/media/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteMedia(@PathVariable UUID id) {
+        mediaService.delete(id);
     }
 
     private UUID adminId(Authentication a) {
